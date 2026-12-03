@@ -11,8 +11,8 @@ import java.util.List;
  */
 public record Plan(List<Stage> stages, List<Guard> guards, double alpha) {
 
-    /** {@code percent} is the share of users on the new variation, in basis points (500 = 5 %). */
-    public record Stage(int percent, Duration minDuration, long minSamples) {}
+    /** {@code weight}: the share of users on the new variation, out of 10,000 like rollout weights (500 = 5 %). */
+    public record Stage(int weight, Duration minDuration, long minSamples) {}
 
     /**
      * A metric that must not degrade. {@code tolerance} is the degradation accepted before rolling back, in the metric's
@@ -28,14 +28,14 @@ public record Plan(List<Stage> stages, List<Guard> guards, double alpha) {
         }
         int previous = 0;
         for (Stage s : stages) {
-            if (s.percent() <= previous || s.percent() >= 10_000) {
+            if (s.weight() <= previous || s.weight() >= 10_000) {
                 throw new IllegalArgumentException(
                         "stages must increase and stay below 100 % (the last step to 100 % is automatic)");
             }
             if (s.minSamples() < 2 || s.minDuration().isNegative()) {
                 throw new IllegalArgumentException("each stage needs at least 2 samples and a non-negative duration");
             }
-            previous = s.percent();
+            previous = s.weight();
         }
         if (!(alpha > 0 && alpha < 0.5)) {
             throw new IllegalArgumentException("alpha must be between 0 and 0.5");

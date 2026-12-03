@@ -131,7 +131,7 @@ class GuardPolicyTest {
      */
     private static int rollbackStage(Plan plan, Random r, double oldRate, double newRate) {
         for (int stage = 0; stage < plan.stages().size(); stage++) {
-            double share = plan.stages().get(stage).percent() / 10_000.0;
+            double share = plan.stages().get(stage).weight() / 10_000.0;
             Moments t = Moments.EMPTY;
             Moments c = Moments.EMPTY;
             for (int event = 1; ; event++) {

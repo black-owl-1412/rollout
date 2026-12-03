@@ -24,8 +24,8 @@ class EvaluatorTest {
                     "beta-testers",
                     List.of("alice"),
                     List.of("mallory"),
-                    List.of(new SegmentRule(
-                            List.of(new Clause("email", Op.endsWith, List.of("@rollout.dev"), false)))))));
+                    List.of(new SegmentRule(List.of(new Clause("email", Op.endsWith, List.of("@rollout.dev"), false)))),
+                    1)));
 
     private static Flag flag(boolean on, List<Target> targets, List<Rule> rules, Serve fallthrough) {
         return new Flag("checkout", "s", on, List.of("old", "new"), 0, targets, rules, fallthrough, 1);

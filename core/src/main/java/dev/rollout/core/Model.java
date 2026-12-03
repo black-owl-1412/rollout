@@ -3,7 +3,10 @@ package dev.rollout.core;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 
-/** The flag data model, as stored by the server and sent to SDKs (JSON). */
+/**
+ * The flag data model, as stored by the server and sent to SDKs (JSON). {@code version} goes up by one on every change,
+ * deletion included, so an SDK can ignore an update older than what it has.
+ */
 public final class Model {
 
     private Model() {}
@@ -29,6 +32,14 @@ public final class Model {
             rules = rules == null ? List.of() : List.copyOf(rules);
             variations = variations == null ? List.of() : List.copyOf(variations);
             salt = salt == null || salt.isEmpty() ? key : salt;
+        }
+
+        public Flag withVersion(long newVersion) {
+            return new Flag(key, salt, on, variations, offVariation, targets, rules, fallthrough, newVersion);
+        }
+
+        public Flag withFallthrough(Serve serve) {
+            return new Flag(key, salt, on, variations, offVariation, targets, rules, serve, version);
         }
     }
 
@@ -97,11 +108,16 @@ public final class Model {
 
     /** A reusable group of contexts: explicit includes and excludes, plus rules (any rule matching includes). */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Segment(String key, List<String> included, List<String> excluded, List<SegmentRule> rules) {
+    public record Segment(
+            String key, List<String> included, List<String> excluded, List<SegmentRule> rules, long version) {
         public Segment {
             included = included == null ? List.of() : List.copyOf(included);
             excluded = excluded == null ? List.of() : List.copyOf(excluded);
             rules = rules == null ? List.of() : List.copyOf(rules);
+        }
+
+        public Segment withVersion(long newVersion) {
+            return new Segment(key, included, excluded, rules, newVersion);
         }
     }
 

@@ -52,7 +52,7 @@ public final class GuardPolicy {
         if (!(pooledVariance > 0)) {
             return Sequential.compare(o.treatment(), o.control(), alpha, 1); // too little data: no evidence either way
         }
-        double share = stage.percent() / 10_000.0;
+        double share = stage.weight() / 10_000.0;
         double plannedTreatment = stage.minSamples();
         double plannedControl = stage.minSamples() * (1 - share) / share;
         double plannedVariance = pooledVariance * (1 / plannedTreatment + 1 / plannedControl);

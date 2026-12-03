@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: rollout
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    default-property-inclusion: non_null
+  datasource:
+    url: ${ROLLOUT_DB_URL:jdbc:postgresql://localhost:5432/rollout}
+    username: ${ROLLOUT_DB_USER:rollout}
+    password: ${ROLLOUT_DB_PASSWORD:rollout}
+
+rollout:
+  # Required. Admin token: the dashboard and the admin API. SDK key: what applications embed to read flags.
+  admin-token: ${ROLLOUT_ADMIN_TOKEN:}
+  sdk-key: ${ROLLOUT_SDK_KEY:}
+  # SDK streams are closed after this long; SDKs reconnect and get a full copy, which also heals any missed update.
+  stream-timeout: 30m
+  heartbeat-millis: 15000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
