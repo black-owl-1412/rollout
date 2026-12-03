@@ -1,0 +1,381 @@
+{
+  "hashes": [
+    {
+      "text": "",
+      "seed": 0,
+      "hash": 0
+    },
+    {
+      "text": "",
+      "seed": 1,
+      "hash": 1364076727
+    },
+    {
+      "text": "hello",
+      "seed": 0,
+      "hash": 613153351
+    },
+    {
+      "text": "The quick brown fox jumps over the lazy dog",
+      "seed": 0,
+      "hash": 776992547
+    },
+    {
+      "text": "a",
+      "seed": 0,
+      "hash": 1009084850
+    },
+    {
+      "text": "ab",
+      "seed": 0,
+      "hash": 2613040991
+    },
+    {
+      "text": "abc",
+      "seed": 0,
+      "hash": 3017643002
+    },
+    {
+      "text": "abcd",
+      "seed": 0,
+      "hash": 1139631978
+    },
+    {
+      "text": "abcde",
+      "seed": 0,
+      "hash": 3902511862
+    },
+    {
+      "text": "café",
+      "seed": 0,
+      "hash": 605818632
+    },
+    {
+      "text": "日本語",
+      "seed": 0,
+      "hash": 2779017879
+    },
+    {
+      "text": "user-42",
+      "seed": 0,
+      "hash": 3111312080
+    }
+  ],
+  "buckets": [
+    {
+      "flag": "new-checkout",
+      "salt": "new-checkout",
+      "value": "user-1",
+      "bucket": 3549
+    },
+    {
+      "flag": "new-checkout",
+      "salt": "new-checkout",
+      "value": "user-2",
+      "bucket": 2072
+    },
+    {
+      "flag": "new-checkout",
+      "salt": "new-checkout",
+      "value": "user-3",
+      "bucket": 704
+    },
+    {
+      "flag": "new-checkout",
+      "salt": "new-checkout",
+      "value": "alice@example.com",
+      "bucket": 1400
+    },
+    {
+      "flag": "new-checkout",
+      "salt": "new-checkout",
+      "value": "42",
+      "bucket": 6838
+    },
+    {
+      "flag": "new-checkout",
+      "salt": "new-checkout",
+      "value": "",
+      "bucket": 8607
+    },
+    {
+      "flag": "new-checkout",
+      "salt": "s2",
+      "value": "user-1",
+      "bucket": 2159
+    },
+    {
+      "flag": "new-checkout",
+      "salt": "s2",
+      "value": "user-2",
+      "bucket": 873
+    },
+    {
+      "flag": "new-checkout",
+      "salt": "s2",
+      "value": "user-3",
+      "bucket": 5791
+    },
+    {
+      "flag": "new-checkout",
+      "salt": "s2",
+      "value": "alice@example.com",
+      "bucket": 5549
+    },
+    {
+      "flag": "new-checkout",
+      "salt": "s2",
+      "value": "42",
+      "bucket": 1002
+    },
+    {
+      "flag": "new-checkout",
+      "salt": "s2",
+      "value": "",
+      "bucket": 399
+    },
+    {
+      "flag": "dark-mode",
+      "salt": "x9",
+      "value": "user-1",
+      "bucket": 3139
+    },
+    {
+      "flag": "dark-mode",
+      "salt": "x9",
+      "value": "user-2",
+      "bucket": 6116
+    },
+    {
+      "flag": "dark-mode",
+      "salt": "x9",
+      "value": "user-3",
+      "bucket": 1455
+    },
+    {
+      "flag": "dark-mode",
+      "salt": "x9",
+      "value": "alice@example.com",
+      "bucket": 3813
+    },
+    {
+      "flag": "dark-mode",
+      "salt": "x9",
+      "value": "42",
+      "bucket": 376
+    },
+    {
+      "flag": "dark-mode",
+      "salt": "x9",
+      "value": "",
+      "bucket": 2984
+    }
+  ],
+  "flags": [
+    {
+      "key": "pricing-test",
+      "salt": "p1",
+      "on": true,
+      "variations": [
+        "control",
+        "treatment"
+      ],
+      "offVariation": 0,
+      "fallthrough": {
+        "rollout": [
+          {
+            "variation": 0,
+            "weight": 3000
+          },
+          {
+            "variation": 1,
+            "weight": 7000
+          }
+        ]
+      },
+      "version": 1
+    }
+  ],
+  "evaluations": [
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-1"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 8101
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-2"
+      },
+      "variation": 0,
+      "reason": "FALLTHROUGH",
+      "bucket": 2046
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-3"
+      },
+      "variation": 0,
+      "reason": "FALLTHROUGH",
+      "bucket": 269
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-4"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 9825
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-5"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 4981
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-6"
+      },
+      "variation": 0,
+      "reason": "FALLTHROUGH",
+      "bucket": 2010
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-7"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 8728
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-8"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 5378
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-9"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 6167
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-10"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 3457
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-11"
+      },
+      "variation": 0,
+      "reason": "FALLTHROUGH",
+      "bucket": 1937
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-12"
+      },
+      "variation": 0,
+      "reason": "FALLTHROUGH",
+      "bucket": 235
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-13"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 7903
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-14"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 3508
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-15"
+      },
+      "variation": 0,
+      "reason": "FALLTHROUGH",
+      "bucket": 210
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-16"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 3075
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-17"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 9075
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-18"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 8364
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-19"
+      },
+      "variation": 0,
+      "reason": "FALLTHROUGH",
+      "bucket": 2991
+    },
+    {
+      "flag": "pricing-test",
+      "context": {
+        "key": "user-20"
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 9677
+    }
+  ]
+}
