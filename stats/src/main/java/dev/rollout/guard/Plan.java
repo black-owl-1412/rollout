@@ -12,7 +12,11 @@ import java.util.List;
 public record Plan(List<Stage> stages, List<Guard> guards, double alpha) {
 
     /** {@code weight}: the share of users on the new variation, out of 10,000 like rollout weights (500 = 5 %). */
-    public record Stage(int weight, Duration minDuration, long minSamples) {}
+    public record Stage(int weight, Duration minDuration, long minSamples) {
+        public Stage {
+            minDuration = minDuration == null ? Duration.ZERO : minDuration;
+        }
+    }
 
     /**
      * A metric that must not degrade. {@code tolerance} is the degradation accepted before rolling back, in the metric's
@@ -21,11 +25,11 @@ public record Plan(List<Stage> stages, List<Guard> guards, double alpha) {
     public record Guard(String metric, boolean higherIsWorse, double tolerance) {}
 
     public Plan {
-        stages = List.copyOf(stages);
-        guards = List.copyOf(guards);
-        if (stages.isEmpty() || guards.isEmpty()) {
+        if (stages == null || guards == null || stages.isEmpty() || guards.isEmpty()) {
             throw new IllegalArgumentException("a guarded rollout needs at least one stage and one guard");
         }
+        stages = List.copyOf(stages);
+        guards = List.copyOf(guards);
         int previous = 0;
         for (Stage s : stages) {
             if (s.weight() <= previous || s.weight() >= 10_000) {

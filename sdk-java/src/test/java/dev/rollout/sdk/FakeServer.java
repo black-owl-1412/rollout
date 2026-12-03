@@ -23,6 +23,10 @@ final class FakeServer implements AutoCloseable {
     volatile String snapshot = "{\"flags\":{},\"segments\":{}}";
     /** When false, a connection gets nothing at all, not even the full copy: a silently dead network path. */
     volatile boolean responsive = true;
+    /** Bodies of the metric reports received; and the status to answer them with. */
+    final java.util.List<String> reports = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    volatile int eventsStatus = 202;
 
     private record Connection(OutputStream out, CountDownLatch done) {}
 
@@ -30,6 +34,12 @@ final class FakeServer implements AutoCloseable {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/sdk/stream", this::stream);
+        server.createContext("/sdk/events", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            if (eventsStatus < 300) reports.add(body);
+            exchange.sendResponseHeaders(eventsStatus, -1);
+            exchange.close();
+        });
         server.start();
     }
 

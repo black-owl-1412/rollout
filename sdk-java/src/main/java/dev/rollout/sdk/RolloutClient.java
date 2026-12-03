@@ -19,6 +19,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
@@ -32,6 +34,11 @@ import java.util.concurrent.TimeUnit;
  * <pre>{@code
  * RolloutClient flags = RolloutClient.builder("http://rollout:8080", sdkKey).cacheFile(Path.of("flags.json")).build();
  * if (flags.boolValue("new-checkout", Context.of(userId), false)) { ... }
+ *
+ * // For experiments and guarded rollouts: credit a metric to the variation the user got.
+ * Evaluation e = flags.evaluate("new-checkout", Context.of(userId), false);
+ * ...
+ * flags.track(e, "error", failed ? 1 : 0);
  * }</pre>
  */
 public final class RolloutClient implements AutoCloseable {
@@ -49,6 +56,9 @@ public final class RolloutClient implements AutoCloseable {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final URI streamUri;
+    private final URI eventsUri;
+    private final Duration flushInterval;
+    private final Events events = new Events();
     private final String sdkKey;
     private final Path cacheFile;
     private final Duration readTimeout;
@@ -62,9 +72,13 @@ public final class RolloutClient implements AutoCloseable {
     private volatile long lastActivityNanos;
     private final Thread streamThread;
     private final Thread watchdog;
+    private final Thread flusher;
 
     private RolloutClient(Builder b) {
-        this.streamUri = URI.create(b.serverUrl.replaceAll("/+$", "") + "/sdk/stream");
+        String server = b.serverUrl.replaceAll("/+$", "");
+        this.streamUri = URI.create(server + "/sdk/stream");
+        this.eventsUri = URI.create(server + "/sdk/events");
+        this.flushInterval = b.flushInterval;
         this.sdkKey = b.sdkKey;
         this.cacheFile = b.cacheFile;
         this.readTimeout = b.readTimeout;
@@ -73,6 +87,7 @@ public final class RolloutClient implements AutoCloseable {
         loadCache();
         streamThread = Thread.ofVirtual().name("rollout-stream").start(this::streamLoop);
         watchdog = Thread.ofVirtual().name("rollout-watchdog").start(this::watch);
+        flusher = Thread.ofVirtual().name("rollout-flush").start(this::flushLoop);
     }
 
     public static Builder builder(String serverUrl, String sdkKey) {
@@ -85,6 +100,7 @@ public final class RolloutClient implements AutoCloseable {
         private Path cacheFile;
         private Duration startWait = Duration.ofSeconds(5);
         private Duration readTimeout = Duration.ofSeconds(45);
+        private Duration flushInterval = Duration.ofSeconds(5);
 
         private Builder(String serverUrl, String sdkKey) {
             this.serverUrl = serverUrl;
@@ -112,6 +128,12 @@ public final class RolloutClient implements AutoCloseable {
             return this;
         }
 
+        /** How often metric sums are sent to the server (default 5 s). */
+        public Builder flushInterval(Duration interval) {
+            this.flushInterval = interval;
+            return this;
+        }
+
         /** Starts the client and waits up to {@code startWait} for the flags. Never fails because the server is down. */
         public RolloutClient build() {
             RolloutClient client = new RolloutClient(this);
@@ -130,9 +152,24 @@ public final class RolloutClient implements AutoCloseable {
         Flag flag = d.flags().get(flagKey);
         if (flag == null) {
             String why = status == Status.CONNECTING ? "no flags received yet" : "flag not found";
-            return new Evaluation(defaultValue, null, Evaluation.Reason.ERROR, null, null, why + ": " + flagKey);
+            return Evaluation.error(flagKey, 0, defaultValue, why + ": " + flagKey);
         }
-        return d.evaluator().evaluate(flag, context, defaultValue);
+        Evaluation e = d.evaluator().evaluate(flag, context, defaultValue);
+        if (e.inExperiment()) {
+            events.exposure(flag.key(), flag.version(), e.variation(), FlagData.splitId(flag), context.key());
+        }
+        return e;
+    }
+
+    /**
+     * Records one value of a metric (1 or 0 for an error, a latency in ms...) for the user behind {@code evaluation}.
+     * Only users in the fallthrough's percentage split count: they are the ones the experiment or guarded rollout
+     * compares, assigned at random. Sums are sent in the background.
+     */
+    public void track(Evaluation evaluation, String metric, double value) {
+        if (evaluation.inExperiment() && Double.isFinite(value)) {
+            events.add(evaluation.flagKey(), evaluation.flagVersion(), evaluation.variation(), metric, value);
+        }
     }
 
     public boolean boolValue(String flagKey, Context context, boolean defaultValue) {
@@ -157,12 +194,60 @@ public final class RolloutClient implements AutoCloseable {
         return f == null ? 0 : f.version();
     }
 
+    /** Stops streaming and sends the metric sums not yet reported. */
     @Override
     public void close() {
         closed = true;
         closeConnection();
         streamThread.interrupt();
         watchdog.interrupt();
+        flusher.interrupt();
+        flush();
+    }
+
+    private void flushLoop() {
+        while (!closed) {
+            try {
+                Thread.sleep(flushInterval.toMillis());
+            } catch (InterruptedException e) {
+                return;
+            }
+            flush();
+        }
+    }
+
+    /** Sends the pending sums; on failure they are kept for the next attempt. */
+    void flush() {
+        List<Events.Summary> batch = events.drain();
+        for (int from = 0; from < batch.size(); from += 1000) {
+            List<Events.Summary> chunk = batch.subList(from, Math.min(batch.size(), from + 1000));
+            try {
+                HttpRequest request = HttpRequest.newBuilder(eventsUri)
+                        .header("Authorization", "Bearer " + sdkKey)
+                        .header("Content-Type", "application/json")
+                        .timeout(Duration.ofSeconds(5))
+                        .POST(HttpRequest.BodyPublishers.ofByteArray(
+                                JSON.writeValueAsBytes(Map.of("summaries", chunk))))
+                        .build();
+                int status = http.send(request, HttpResponse.BodyHandlers.discarding())
+                        .statusCode();
+                if (status >= 500) throw new IOException("HTTP " + status);
+                if (status >= 400) {
+                    log.log(System.Logger.Level.ERROR, "rollout: the server refused metric sums: HTTP {0}", status);
+                }
+            } catch (IOException e) {
+                events.restore(batch.subList(from, batch.size()));
+                log.log(
+                        System.Logger.Level.WARNING,
+                        "rollout: could not send metrics ({0}); will retry",
+                        e.getMessage());
+                return;
+            } catch (InterruptedException e) {
+                events.restore(batch.subList(from, batch.size()));
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 
     private void streamLoop() {

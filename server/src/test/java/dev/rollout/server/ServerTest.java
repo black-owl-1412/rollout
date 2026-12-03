@@ -22,7 +22,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
         properties = {
             "rollout.admin-token=" + ServerTest.ADMIN,
             "rollout.sdk-key=" + ServerTest.SDK,
-            "rollout.heartbeat-millis=500"
+            "rollout.heartbeat-millis=500",
+            "rollout.guard-interval-millis=100"
         })
 @Import(ServerTest.Database.class)
 public abstract class ServerTest {

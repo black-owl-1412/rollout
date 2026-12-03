@@ -76,8 +76,14 @@ export interface Context {
 
 export type Reason = "OFF" | "TARGET" | "RULE_MATCH" | "FALLTHROUGH" | "ERROR";
 
-/** The value served and why. `bucket` is set when a percentage rollout decided it; `error` when reason is ERROR. */
+/**
+ * The value served and why. `flagKey` and `flagVersion` say which flag version decided it, so metrics can be
+ * credited to the variation the user really got. `bucket` is set when a percentage rollout decided it; `error` when
+ * the reason is ERROR.
+ */
 export interface Evaluation<T = unknown> {
+  flagKey?: string;
+  flagVersion?: number;
   value: T;
   variation?: number;
   reason: Reason;

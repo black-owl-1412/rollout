@@ -49,6 +49,13 @@
       <artifactId>postgresql</artifactId>
     </dependency>
 
+    <!-- The real SDK drives the end-to-end tests: streaming, metric reports, guarded rollouts. -->
+    <dependency>
+      <groupId>dev.rollout</groupId>
+      <artifactId>rollout-sdk</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>

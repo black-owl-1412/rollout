@@ -28,8 +28,20 @@ class FakeServer {
   /** When false, connections get headers and then nothing: a silently dead network path. */
   responsive = true;
   connects = 0;
+  /** Bodies of the metric reports received, and the status to answer them with. */
+  readonly reports: string[] = [];
+  eventsStatus = 202;
   private readonly open = new Set<ServerResponse>();
   private readonly server = createServer((req, res) => {
+    if (req.url === "/sdk/events") {
+      let body = "";
+      req.on("data", (chunk) => (body += chunk));
+      req.on("end", () => {
+        if (this.eventsStatus < 300) this.reports.push(body);
+        res.writeHead(this.eventsStatus).end();
+      });
+      return;
+    }
     this.connects++;
     if (req.headers.authorization !== `Bearer ${KEY}`) {
       res.writeHead(401).end();
@@ -190,5 +202,64 @@ describe("RolloutClient", () => {
     cleanup.push(() => client.close());
     expect(client.status()).toBe("CONNECTING");
     expect(server.connects).toBeGreaterThan(0);
+  });
+
+  it("counts users once per split and credits tracked metrics to their variation", async () => {
+    const split = (version: number, weight: number) =>
+      JSON.stringify({
+        key: "checkout",
+        on: true,
+        variations: [false, true],
+        offVariation: 0,
+        targets: [{ variation: 1, keys: ["qa"] }],
+        fallthrough: {
+          rollout: [
+            { variation: 0, weight },
+            { variation: 1, weight: 10_000 - weight },
+          ],
+        },
+        version,
+      });
+    const server = new FakeServer();
+    server.snapshot = snapshot(split(1, 5000));
+    const url = await server.start();
+    cleanup.push(() => server.close());
+    const client = await RolloutClient.start({
+      serverUrl: url,
+      sdkKey: KEY,
+      flushIntervalMs: 3_600_000,
+      logger: quiet,
+    });
+
+    for (let round = 0; round < 3; round++) {
+      for (let u = 0; u < 100; u++) {
+        const e = client.evaluate("checkout", { key: `user-${u}` }, false);
+        client.track(e, "error", u % 10 === 0 ? 1 : 0);
+      }
+    }
+    client.track(client.evaluate("checkout", { key: "qa" }, false), "error", 1); // targeted: not counted
+
+    server.eventsStatus = 503; // the first report fails and is kept for the next one
+    await client.flush();
+    expect(server.reports).toEqual([]);
+
+    server.send("patch", `{"kind":"flag","data":${split(2, 2000)}}`);
+    await eventually(() => client.version("checkout") === 2);
+    for (let u = 0; u < 100; u++) client.evaluate("checkout", { key: `user-${u}` }, false);
+
+    server.eventsStatus = 202;
+    await client.close();
+    const summaries = JSON.parse(server.reports[0]).summaries as {
+      version: number;
+      metric: string;
+      n: number;
+      sum: number;
+    }[];
+    const total = (pick: (s: (typeof summaries)[number]) => boolean, field: "n" | "sum") =>
+      summaries.filter(pick).reduce((a, s) => a + s[field], 0);
+    expect(total((s) => s.metric === "$exposure" && s.version === 1, "n")).toBe(100);
+    expect(total((s) => s.metric === "$exposure" && s.version === 2, "n")).toBe(100);
+    expect(total((s) => s.metric === "error", "n")).toBe(300);
+    expect(total((s) => s.metric === "error", "sum")).toBe(30);
   });
 });

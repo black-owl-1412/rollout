@@ -19,6 +19,13 @@ export class Evaluator {
 
   evaluate<T>(flag: Flag | undefined, context: Context, defaultValue: T): Evaluation<T | unknown> {
     if (!flag) return error(defaultValue, "flag not found");
+    const e = this.decide(flag, context, defaultValue);
+    e.flagKey = flag.key;
+    e.flagVersion = flag.version;
+    return e;
+  }
+
+  private decide<T>(flag: Flag, context: Context, defaultValue: T): Evaluation<T | unknown> {
     if (!context || typeof context.key !== "string" || context.key.trim() === "") {
       return error(defaultValue, "a context needs a key");
     }

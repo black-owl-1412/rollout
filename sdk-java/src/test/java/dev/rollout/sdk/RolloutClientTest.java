@@ -187,4 +187,59 @@ class RolloutClientTest {
             }
         }
     }
+
+    @Test
+    void exposuresCountUsersOncePerSplitAndTrackCreditsTheirVariation() throws Exception {
+        String split = "{\"key\":\"checkout\",\"on\":true,\"variations\":[false,true],\"offVariation\":0,"
+                + "\"targets\":[{\"variation\":1,\"keys\":[\"qa\"]}],"
+                + "\"fallthrough\":{\"rollout\":[{\"variation\":0,\"weight\":5000},{\"variation\":1,\"weight\":5000}]},"
+                + "\"version\":1}";
+        try (FakeServer server = new FakeServer()) {
+            server.snapshot = snapshot(split);
+            RolloutClient client = RolloutClient.builder(server.url(), FakeServer.KEY)
+                    .flushInterval(Duration.ofHours(1))
+                    .build();
+            for (int round = 0; round < 3; round++) {
+                for (int u = 0; u < 100; u++) {
+                    Evaluation e = client.evaluate("checkout", Context.of("user-" + u), false);
+                    client.track(e, "error", u % 10 == 0 ? 1 : 0);
+                }
+            }
+            client.track(client.evaluate("checkout", Context.of("qa"), false), "error", 1); // targeted: not counted
+
+            server.eventsStatus = 503; // the first report fails and is kept for the next one
+            client.flush();
+            assertThat(server.reports).isEmpty();
+
+            // A new split (version 2) counts its users afresh; a change elsewhere would not.
+            server.send(
+                    "patch",
+                    "{\"kind\":\"flag\",\"data\":"
+                            + split.replace("5000},{", "2000},{")
+                                    .replace(":5000}", ":8000}")
+                                    .replace("\"version\":1", "\"version\":2")
+                            + "}");
+            eventually(() -> client.version("checkout") == 2);
+            for (int u = 0; u < 100; u++) client.evaluate("checkout", Context.of("user-" + u), false);
+
+            server.eventsStatus = 202;
+            client.close();
+            JsonNode summaries = JSON.readTree(server.reports.get(0)).get("summaries");
+            long exposuresV1 = 0, exposuresV2 = 0, errors = 0, errorSamples = 0;
+            for (JsonNode s : summaries) {
+                if (s.get("metric").asText().equals("$exposure")) {
+                    if (s.get("version").asLong() == 1)
+                        exposuresV1 += s.get("n").asLong();
+                    else exposuresV2 += s.get("n").asLong();
+                } else {
+                    errorSamples += s.get("n").asLong();
+                    errors += (long) s.get("sum").asDouble();
+                }
+            }
+            assertThat(exposuresV1).isEqualTo(100);
+            assertThat(exposuresV2).isEqualTo(100);
+            assertThat(errorSamples).isEqualTo(300);
+            assertThat(errors).isEqualTo(30);
+        }
+    }
 }

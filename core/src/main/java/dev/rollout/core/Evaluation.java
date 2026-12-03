@@ -1,10 +1,19 @@
 package dev.rollout.core;
 
 /**
- * The result of evaluating a flag for a context, with the reason, so a dashboard or a log can say why someone got a
- * variation. {@code bucket} is set when a percentage rollout decided it.
+ * The result of evaluating a flag for a context: the value, and why. {@code flagKey} and {@code flagVersion} say which
+ * flag version decided it, so metrics can be credited to the variation the user really got. {@code bucket} is set
+ * when a percentage rollout decided it; {@code error} when the reason is ERROR.
  */
-public record Evaluation(Object value, Integer variation, Reason reason, String ruleId, Integer bucket, String error) {
+public record Evaluation(
+        String flagKey,
+        long flagVersion,
+        Object value,
+        Integer variation,
+        Reason reason,
+        String ruleId,
+        Integer bucket,
+        String error) {
 
     public enum Reason {
         OFF,
@@ -14,11 +23,16 @@ public record Evaluation(Object value, Integer variation, Reason reason, String 
         ERROR
     }
 
-    static Evaluation of(Object value, int variation, Reason reason, String ruleId, Integer bucket) {
-        return new Evaluation(value, variation, reason, ruleId, bucket, null);
+    /** True if the variation came from the fallthrough's percentage split: the users an experiment compares. */
+    public boolean inExperiment() {
+        return reason == Reason.FALLTHROUGH && bucket != null;
     }
 
-    static Evaluation error(Object defaultValue, String message) {
-        return new Evaluation(defaultValue, null, Reason.ERROR, null, null, message);
+    static Evaluation of(Model.Flag flag, Object value, int variation, Reason reason, String ruleId, Integer bucket) {
+        return new Evaluation(flag.key(), flag.version(), value, variation, reason, ruleId, bucket, null);
+    }
+
+    public static Evaluation error(String flagKey, long flagVersion, Object defaultValue, String message) {
+        return new Evaluation(flagKey, flagVersion, defaultValue, null, Reason.ERROR, null, null, message);
     }
 }

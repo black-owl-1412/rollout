@@ -6,6 +6,7 @@ import dev.rollout.core.Model.Clause;
 import dev.rollout.core.Model.Flag;
 import dev.rollout.core.Model.Op;
 import dev.rollout.core.Model.Segment;
+import dev.rollout.core.Model.Serve;
 import dev.rollout.core.Validator;
 import dev.rollout.server.ApiException;
 import java.time.OffsetDateTime;
@@ -13,6 +14,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -115,9 +117,13 @@ public class Store {
         long version = row.map(Row::version).orElse(0L) + 1;
         Flag stored = flag.withVersion(version);
         boolean sameSplit = before != null
-                && before.fallthrough().equals(stored.fallthrough())
+                && Objects.equals(before.fallthrough(), stored.fallthrough())
                 && before.variations().equals(stored.variations())
                 && before.salt().equals(stored.salt());
+        if (!sameSplit && rolloutRunning(flag.key())) {
+            throw ApiException.conflict("a guarded rollout controls the variations, salt and fallthrough of "
+                    + flag.key() + "; abort it before changing them");
+        }
         long splitSince = sameSplit ? row.get().splitSince() : version;
         try {
             if (row.isPresent()) {
@@ -145,6 +151,7 @@ public class Store {
         Optional<Row> row = lockFlag(key);
         Flag before = live(row, Flag.class, Kind.flag, key, expectedVersion);
         if (before == null) throw ApiException.notFound("no flag called " + key);
+        if (rolloutRunning(key)) throw ApiException.conflict("abort the guarded rollout of " + key + " first");
         long version = expectedVersion + 1;
         jdbc.sql("update flag set deleted = true, version = ?, updated_at = now() where key = ?")
                 .params(version, key)
@@ -202,6 +209,52 @@ public class Store {
                 .update();
         audit(actor, Kind.segment, key, "delete", version, before, null, null);
         notifyChange(Kind.segment, key);
+    }
+
+    /** The live flag, locked until the end of the caller's transaction. */
+    public Flag lockLiveFlag(String key) {
+        return lockFlag(key)
+                .filter(r -> !r.deleted())
+                .map(r -> read(r.data(), Flag.class))
+                .orElseThrow(() -> ApiException.notFound("no flag called " + key));
+    }
+
+    /**
+     * Replaces a flag's fallthrough on behalf of the server itself (the rollout guard), bypassing the guardrail that
+     * stops people from changing a split a guarded rollout controls. Starts a new split. Joins the caller's
+     * transaction.
+     */
+    @Transactional
+    public Flag setFallthrough(String key, Serve fallthrough, String actor, String note) {
+        Row row = lockFlag(key)
+                .filter(r -> !r.deleted())
+                .orElseThrow(() -> ApiException.notFound("no flag called " + key));
+        Flag before = read(row.data(), Flag.class);
+        long version = row.version() + 1;
+        Flag stored = before.withFallthrough(fallthrough).withVersion(version);
+        jdbc.sql(
+                        "update flag set version = ?, data = cast(? as jsonb), split_since = ?, updated_at = now() where key = ?")
+                .params(version, write(stored), version, key)
+                .update();
+        audit(actor, Kind.flag, key, "update", version, before, stored, note);
+        notifyChange(Kind.flag, key);
+        return stored;
+    }
+
+    /** The version since which the flag's split is unchanged: experiment data counts from there. */
+    public long splitSince(String key) {
+        return jdbc.sql("select split_since from flag where key = ? and not deleted")
+                .param(key)
+                .query(Long.class)
+                .optional()
+                .orElseThrow(() -> ApiException.notFound("no flag called " + key));
+    }
+
+    private boolean rolloutRunning(String key) {
+        return jdbc.sql("select exists (select 1 from rollout where flag_key = ? and status = 'RUNNING')")
+                .param(key)
+                .query(Boolean.class)
+                .single();
     }
 
     /** What to push to SDKs after a change notification. Empty if the key never existed. */

@@ -34,7 +34,7 @@ public final class Evaluator {
 
     public Evaluation evaluate(Flag flag, Context context, Object defaultValue) {
         if (flag == null) {
-            return Evaluation.error(defaultValue, "flag not found");
+            return Evaluation.error(null, 0, defaultValue, "flag not found");
         }
         try {
             if (!flag.on()) {
@@ -52,14 +52,16 @@ public final class Evaluator {
             }
             return serve(flag, flag.fallthrough(), context, Evaluation.Reason.FALLTHROUGH, null, defaultValue);
         } catch (RuntimeException e) {
-            return Evaluation.error(defaultValue, "malformed flag " + flag.key() + ": " + e.getMessage());
+            return Evaluation.error(
+                    flag.key(), flag.version(), defaultValue, "malformed flag " + flag.key() + ": " + e.getMessage());
         }
     }
 
     private Evaluation serve(
             Flag flag, Serve serve, Context context, Evaluation.Reason reason, String ruleId, Object defaultValue) {
         if (serve == null) {
-            return Evaluation.error(defaultValue, "flag " + flag.key() + " has nothing to serve");
+            return Evaluation.error(
+                    flag.key(), flag.version(), defaultValue, "flag " + flag.key() + " has nothing to serve");
         }
         if (serve.variation() != null) {
             return serveIndex(flag, serve.variation(), reason, ruleId, null, defaultValue);
@@ -67,11 +69,16 @@ public final class Evaluator {
         Object by = context.get(serve.bucketBy());
         if (by == null) {
             return Evaluation.error(
-                    defaultValue, "context has no attribute " + serve.bucketBy() + " to bucket by in " + flag.key());
+                    flag.key(),
+                    flag.version(),
+                    defaultValue,
+                    "context has no attribute " + serve.bucketBy() + " to bucket by in " + flag.key());
         }
         String text = Bucketing.text(by);
         if (text == null) {
             return Evaluation.error(
+                    flag.key(),
+                    flag.version(),
                     defaultValue,
                     "attribute " + serve.bucketBy() + " must be a string or an integer to bucket by in " + flag.key());
         }
@@ -83,15 +90,20 @@ public final class Evaluator {
                 return serveIndex(flag, wv.variation(), reason, ruleId, bucket, defaultValue);
             }
         }
-        return Evaluation.error(defaultValue, "rollout weights of " + flag.key() + " do not add up to 10,000");
+        return Evaluation.error(
+                flag.key(),
+                flag.version(),
+                defaultValue,
+                "rollout weights of " + flag.key() + " do not add up to 10,000");
     }
 
     private static Evaluation serveIndex(
             Flag flag, int index, Evaluation.Reason reason, String ruleId, Integer bucket, Object defaultValue) {
         if (index < 0 || index >= flag.variations().size()) {
-            return Evaluation.error(defaultValue, "flag " + flag.key() + " has no variation " + index);
+            return Evaluation.error(
+                    flag.key(), flag.version(), defaultValue, "flag " + flag.key() + " has no variation " + index);
         }
-        return Evaluation.of(flag.variations().get(index), index, reason, ruleId, bucket);
+        return Evaluation.of(flag, flag.variations().get(index), index, reason, ruleId, bucket);
     }
 
     private boolean allMatch(List<Clause> clauses, Context context) {

@@ -1,4 +1,5 @@
 import { Evaluator } from "./evaluator.js";
+import { murmur3 } from "./hash.js";
 import type { Flag, Segment } from "./model.js";
 
 /** A full copy, as in the stream's `put` event and the cache file. */
@@ -14,12 +15,22 @@ export interface Snapshot {
 export class FlagData {
   static readonly EMPTY = FlagData.of({ flags: {}, segments: {} });
 
+  /** Per flag, an id of its split: what decides who gets which variation in the fallthrough. */
+  readonly splitIds: ReadonlyMap<string, number>;
+
   private constructor(
     readonly flags: ReadonlyMap<string, Flag>,
     readonly segments: ReadonlyMap<string, Segment>,
     private readonly versions: ReadonlyMap<string, number>,
     readonly evaluator: Evaluator,
-  ) {}
+  ) {
+    this.splitIds = new Map(
+      [...flags.values()].map((f) => [
+        f.key,
+        murmur3(JSON.stringify([f.salt || f.key, f.variations ?? [], f.fallthrough ?? null])),
+      ]),
+    );
+  }
 
   static of(s: Snapshot): FlagData {
     const flags = new Map(Object.entries(s.flags ?? {}));

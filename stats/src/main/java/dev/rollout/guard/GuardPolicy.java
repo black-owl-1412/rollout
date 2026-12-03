@@ -4,6 +4,7 @@ import dev.rollout.stats.Comparison;
 import dev.rollout.stats.Moments;
 import dev.rollout.stats.Sequential;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -25,22 +26,35 @@ public final class GuardPolicy {
 
     public static Decision decide(Plan plan, int stageIndex, Duration elapsed, Map<String, Observation> data) {
         Plan.Stage stage = plan.stages().get(stageIndex);
-        double alpha = plan.alphaPerTest();
-        boolean enough = !elapsed.minus(stage.minDuration()).isNegative();
+        Map<String, Comparison> evidence = evidence(plan, stageIndex, data);
+        long fewest = Long.MAX_VALUE;
         for (Plan.Guard guard : plan.guards()) {
-            Observation o = data.getOrDefault(guard.metric(), Observation.EMPTY);
-            Comparison c = compare(o, stage, alpha);
+            Comparison c = evidence.get(guard.metric());
             boolean harmful = guard.higherIsWorse() ? c.lower() > guard.tolerance() : c.upper() < -guard.tolerance();
             if (harmful) {
                 return new Decision.Rollback(guard.metric(), c);
             }
-            enough &= o.treatment().n() >= stage.minSamples();
+            fewest = Math.min(fewest, c.nTreatment());
         }
-        if (!enough) {
-            return new Decision.Wait("stage " + (stageIndex + 1) + " needs " + stage.minDuration() + " and "
-                    + stage.minSamples() + " samples on the new variation");
+        if (fewest < stage.minSamples() || elapsed.compareTo(stage.minDuration()) < 0) {
+            return new Decision.Wait("stage " + (stageIndex + 1) + ": " + fewest + " of " + stage.minSamples()
+                    + " samples on the new variation, " + minutes(elapsed) + " of " + minutes(stage.minDuration()));
         }
         return stageIndex + 1 < plan.stages().size() ? new Decision.Advance(stageIndex + 1) : new Decision.Complete();
+    }
+
+    /** Per guard metric, the comparison the decision is based on (new variation minus old). */
+    public static Map<String, Comparison> evidence(Plan plan, int stageIndex, Map<String, Observation> data) {
+        Map<String, Comparison> out = new LinkedHashMap<>();
+        for (Plan.Guard guard : plan.guards()) {
+            Observation o = data.getOrDefault(guard.metric(), Observation.EMPTY);
+            out.put(guard.metric(), compare(o, plan.stages().get(stageIndex), plan.alphaPerTest()));
+        }
+        return out;
+    }
+
+    private static String minutes(Duration d) {
+        return d.toMinutes() + " min " + d.toSecondsPart() + " s";
     }
 
     /**

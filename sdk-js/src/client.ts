@@ -1,5 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { FlagData, type Snapshot } from "./data.js";
+import { Events } from "./events.js";
 import type { Context, Evaluation, Flag, Segment } from "./model.js";
 import { SseParser } from "./sse.js";
 
@@ -20,6 +21,8 @@ export interface ClientOptions {
   startWaitMs?: number;
   /** A connection silent this long is replaced (default 45,000 ms; the server sends a heartbeat every 15 s). */
   readTimeoutMs?: number;
+  /** How often metric sums are sent to the server (default 5,000 ms). */
+  flushIntervalMs?: number;
   logger?: Pick<Console, "warn" | "error">;
 }
 
@@ -31,6 +34,11 @@ export interface ClientOptions {
  * ```ts
  * const flags = await RolloutClient.start({ serverUrl, sdkKey, cacheFile: "flags.json" });
  * if (flags.boolValue("new-checkout", { key: userId }, false)) { ... }
+ *
+ * // For experiments and guarded rollouts: credit a metric to the variation the user got.
+ * const e = flags.evaluate("new-checkout", { key: userId }, false);
+ * ...
+ * flags.track(e, "error", failed ? 1 : 0);
  * ```
  */
 export class RolloutClient {
@@ -43,6 +51,8 @@ export class RolloutClient {
   private readonly firstData: Promise<void>;
   private gotFirstData!: () => void;
   private readonly watchdog: NodeJS.Timeout;
+  private readonly flusher: NodeJS.Timeout;
+  private readonly events = new Events();
   private readonly log: Pick<Console, "warn" | "error">;
   private readonly readTimeoutMs: number;
 
@@ -53,6 +63,8 @@ export class RolloutClient {
     this.loadCache();
     this.watchdog = setInterval(() => this.watch(), Math.max(50, this.readTimeoutMs / 4));
     this.watchdog.unref();
+    this.flusher = setInterval(() => void this.flush(), options.flushIntervalMs ?? 5_000);
+    this.flusher.unref();
     void this.loop();
   }
 
@@ -76,7 +88,21 @@ export class RolloutClient {
       const why = this.state === "CONNECTING" ? "no flags received yet" : "flag not found";
       return { value: defaultValue, reason: "ERROR", error: `${why}: ${flagKey}` };
     }
-    return d.evaluator.evaluate(flag, context, defaultValue);
+    const e = d.evaluator.evaluate(flag, context, defaultValue);
+    if (inExperiment(e)) {
+      this.events.exposure(flag.key, flag.version, e.variation!, d.splitIds.get(flag.key)!, context.key);
+    }
+    return e;
+  }
+
+  /**
+   * Records one value of a metric (1 or 0 for an error, a latency in ms...) for the user behind `evaluation`. Only
+   * users in the fallthrough's percentage split count: they are the ones an experiment or guarded rollout compares.
+   */
+  track(evaluation: Evaluation, metric: string, value: number): void {
+    if (inExperiment(evaluation) && Number.isFinite(value)) {
+      this.events.add(evaluation.flagKey!, evaluation.flagVersion!, evaluation.variation!, metric, value);
+    }
   }
 
   boolValue(flagKey: string, context: Context, defaultValue: boolean): boolean {
@@ -103,11 +129,39 @@ export class RolloutClient {
     return this.data.flags.get(flagKey)?.version ?? 0;
   }
 
-  close(): void {
+  /** Stops streaming and sends the metric sums not yet reported. */
+  async close(): Promise<void> {
     this.closed = true;
     clearInterval(this.watchdog);
+    clearInterval(this.flusher);
     this.abort?.abort();
     this.wake?.();
+    await this.flush();
+  }
+
+  /** Sends the pending sums; on failure they are kept for the next attempt. */
+  async flush(): Promise<void> {
+    const batch = this.events.drain();
+    for (let from = 0; from < batch.length; from += 1000) {
+      const chunk = batch.slice(from, from + 1000);
+      try {
+        const response = await fetch(this.options.serverUrl.replace(/\/+$/, "") + "/sdk/events", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${this.options.sdkKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ summaries: chunk }),
+          signal: AbortSignal.timeout(5_000),
+        });
+        if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
+        if (response.status >= 400)
+          this.log.error(`rollout: the server refused metric sums: HTTP ${response.status}`);
+      } catch (e) {
+        this.events.restore(batch.slice(from));
+        this.log.warn(
+          `rollout: could not send metrics (${e instanceof Error ? e.message : String(e)}); will retry`,
+        );
+        return;
+      }
+    }
   }
 
   private async loop(): Promise<void> {
@@ -216,6 +270,11 @@ export class RolloutClient {
       this.log.warn(`rollout: could not write the cache file ${file}: ${String(e)}`);
     }
   }
+}
+
+/** True if the variation came from the fallthrough's percentage split: the users an experiment compares. */
+export function inExperiment(e: Evaluation): boolean {
+  return e.reason === "FALLTHROUGH" && e.bucket !== undefined;
 }
 
 /** 0.5 s doubling up to 30 s, with jitter so a fleet of clients does not reconnect in lockstep. */

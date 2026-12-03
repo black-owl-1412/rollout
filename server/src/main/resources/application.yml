@@ -18,6 +18,10 @@ rollout:
   # SDK streams are closed after this long; SDKs reconnect and get a full copy, which also heals any missed update.
   stream-timeout: 30m
   heartbeat-millis: 15000
+  # How often running guarded rollouts are checked. The sequential test allows checking this often.
+  guard-interval-millis: 5000
+  # Experiment results use an always-valid interval tuned for this many users per variation.
+  experiment-planned-samples: 10000
 
 management:
   endpoints:

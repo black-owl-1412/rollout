@@ -5,6 +5,7 @@ import dev.rollout.core.Model.Flag;
 import dev.rollout.core.Model.Segment;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * The SDK's copy of the flags. Immutable: every change builds a new one and swaps it in, so evaluations read it
@@ -22,6 +23,14 @@ record FlagData(
     }
 
     static final FlagData EMPTY = of(new Snapshot(Map.of(), Map.of()));
+
+    /**
+     * Identifies a flag's split (what decides who gets which variation in the fallthrough): it changes when the
+     * salt, the variations or the fallthrough do, as the server's split does.
+     */
+    static int splitId(Flag f) {
+        return Objects.hash(f.salt(), f.variations(), f.fallthrough());
+    }
 
     static FlagData of(Snapshot s) {
         Map<String, Long> versions = new HashMap<>();

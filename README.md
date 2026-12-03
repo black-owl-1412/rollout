@@ -38,6 +38,16 @@ Milestone 4, SDKs (`sdk-java/`, `sdk-js/` for Node):
   number such as 42.0 printed for bucketing, versions too big for a `long`, `in` on objects); the rules now say what
   happens, and the cases check it.
 
+Milestone 5, guarded rollouts:
+- SDKs report metric sums (count, sum, sum of squares) per flag version and variation, and count each user once
+  per split as an exposure. `track(evaluation, "error", 1)` credits the variation that user actually got.
+- The controller checks each running rollout every few seconds and rolls back, advances or waits, using the
+  sequential test (checking that often is safe). Every move is a normal flag change: audited (actor `guard`, with
+  the evidence) and streamed to SDKs. While a rollout runs, people cannot change the split by hand, only abort.
+- End-to-end test with the real SDK: a release that fails 20 % of requests instead of 1 % is rolled back at the 1 %
+  stage, about a second into the traffic; a sound one goes through all stages.
+- Experiment results per metric with always-valid intervals, and the sample ratio check on exposures.
+
 ```bash
 ./mvnw -B verify          # Java 21
 python3 spec/generate.py  # regenerate the shared vectors
