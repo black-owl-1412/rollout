@@ -48,6 +48,12 @@ Milestone 5, guarded rollouts:
   stage, about a second into the traffic; a sound one goes through all stages.
 - Experiment results per metric with always-valid intervals, and the sample ratio check on exposures.
 
+Milestone 6, `dashboard/` (React):
+- Flags with a one-click kill switch; an editor for variations, targets, rules and the split, saved with
+  compare-and-set (a conflicting change is reported, never overwritten); segments; the audit log.
+- "Who gets what": evaluates the unsaved draft for a given user with the Node SDK's own evaluator, and says why.
+- Guarded rollout progress with the evidence behind each decision; experiment results with the sample ratio check.
+
 ```bash
 ./mvnw -B verify          # Java 21
 python3 spec/generate.py  # regenerate the shared vectors
