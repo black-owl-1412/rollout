@@ -1,10 +1,14 @@
 package dev.rollout.core;
 
+import java.math.BigInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Semantic versions (semver.org §11 precedence), for rules like "app version below 2.4.0". Build metadata is ignored. */
-record SemVer(long major, long minor, long patch, String[] pre) implements Comparable<SemVer> {
+/**
+ * Semantic versions (semver.org §11 precedence), for rules like "app version below 2.4.0". Build metadata is ignored.
+ * Numbers are compared exactly at any size, as the JavaScript SDK does with BigInt.
+ */
+record SemVer(BigInteger major, BigInteger minor, BigInteger patch, String[] pre) implements Comparable<SemVer> {
 
     private static final Pattern FORMAT = Pattern.compile(
             "^v?(0|[1-9]\\d*)(?:\\.(0|[1-9]\\d*))?(?:\\.(0|[1-9]\\d*))?(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$");
@@ -19,17 +23,17 @@ record SemVer(long major, long minor, long patch, String[] pre) implements Compa
             return null;
         }
         return new SemVer(
-                Long.parseLong(m.group(1)),
-                m.group(2) == null ? 0 : Long.parseLong(m.group(2)),
-                m.group(3) == null ? 0 : Long.parseLong(m.group(3)),
+                new BigInteger(m.group(1)),
+                m.group(2) == null ? BigInteger.ZERO : new BigInteger(m.group(2)),
+                m.group(3) == null ? BigInteger.ZERO : new BigInteger(m.group(3)),
                 m.group(4) == null ? new String[0] : m.group(4).split("\\."));
     }
 
     @Override
     public int compareTo(SemVer o) {
-        int c = Long.compare(major, o.major);
-        if (c == 0) c = Long.compare(minor, o.minor);
-        if (c == 0) c = Long.compare(patch, o.patch);
+        int c = major.compareTo(o.major);
+        if (c == 0) c = minor.compareTo(o.minor);
+        if (c == 0) c = patch.compareTo(o.patch);
         if (c != 0) return c;
         // A pre-release is lower than the release itself: 1.0.0-rc.1 < 1.0.0.
         if (pre.length == 0 && o.pre.length == 0) return 0;
@@ -45,7 +49,7 @@ record SemVer(long major, long minor, long patch, String[] pre) implements Compa
     private static int comparePre(String a, String b) {
         boolean na = a.chars().allMatch(Character::isDigit);
         boolean nb = b.chars().allMatch(Character::isDigit);
-        if (na && nb) return Long.compare(Long.parseLong(a), Long.parseLong(b));
+        if (na && nb) return new BigInteger(a).compareTo(new BigInteger(b));
         if (na) return -1; // numeric identifiers are lower than alphanumeric ones
         if (nb) return 1;
         return a.compareTo(b);

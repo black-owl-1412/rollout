@@ -79,6 +79,31 @@ for user in [f"user-{i}" for i in range(1, 21)]:
         {"flag": "pricing-test", "context": {"key": user}, "variation": 0 if b < 3000 else 1, "reason": "FALLTHROUGH", "bucket": b}
     )
 
-out = {"hashes": hashes, "buckets": buckets, "flags": [rollout_flag], "evaluations": evaluations}
+# Bucketing by an attribute. Only strings and integers (up to 2**53 - 1, what JavaScript holds exactly) may be
+# bucketed by: SDKs in different languages print other values differently (Java prints 42.0 as "42.0", JavaScript
+# as "42"), which would put the same user in different buckets.
+account_flag = {
+    "key": "by-account",
+    "salt": "acc",
+    "on": True,
+    "variations": ["a", "b", "c"],
+    "offVariation": 0,
+    "fallthrough": {
+        "rollout": [{"variation": 0, "weight": 2000}, {"variation": 1, "weight": 3000}, {"variation": 2, "weight": 5000}],
+        "bucketBy": "accountId",
+    },
+    "version": 1,
+}
+MAX_SAFE = 2**53 - 1
+for i, account in enumerate([42, "acme-7", -5, 1_000_000, 0, MAX_SAFE, 4.5, True, MAX_SAFE + 2, None]):
+    context = {"key": f"member-{i}", "attributes": {} if account is None else {"accountId": account}}
+    if isinstance(account, bool) or not isinstance(account, (int, str)) or (isinstance(account, int) and abs(account) > MAX_SAFE):
+        evaluations.append({"flag": "by-account", "context": context, "variation": None, "reason": "ERROR", "bucket": None})
+        continue
+    b = bucket("by-account", "acc", str(account))
+    variation = 0 if b < 2000 else 1 if b < 5000 else 2
+    evaluations.append({"flag": "by-account", "context": context, "variation": variation, "reason": "FALLTHROUGH", "bucket": b})
+
+out = {"hashes": hashes, "buckets": buckets, "flags": [rollout_flag, account_flag], "evaluations": evaluations}
 Path(__file__).with_name("vectors.json").write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
 print(f"{len(hashes)} hashes, {len(buckets)} buckets, {len(evaluations)} evaluations")

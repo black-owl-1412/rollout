@@ -69,7 +69,13 @@ public final class Evaluator {
             return Evaluation.error(
                     defaultValue, "context has no attribute " + serve.bucketBy() + " to bucket by in " + flag.key());
         }
-        int bucket = Bucketing.bucket(flag.key(), flag.salt(), String.valueOf(by));
+        String text = Bucketing.text(by);
+        if (text == null) {
+            return Evaluation.error(
+                    defaultValue,
+                    "attribute " + serve.bucketBy() + " must be a string or an integer to bucket by in " + flag.key());
+        }
+        int bucket = Bucketing.bucket(flag.key(), flag.salt(), text);
         int cumulative = 0;
         for (WeightedVariation wv : serve.rollout()) {
             cumulative += wv.weight();
@@ -154,11 +160,12 @@ public final class Evaluator {
         };
     }
 
+    /** Strings, booleans and numbers (by value); anything else never matches, as in the JavaScript SDK. */
     private static boolean equal(Object a, Object b) {
         if (a instanceof Number x && b instanceof Number y) {
             return x.doubleValue() == y.doubleValue();
         }
-        return a.equals(b);
+        return (a instanceof String || a instanceof Boolean) && a.equals(b);
     }
 
     private static boolean strings(Object a, Object b) {

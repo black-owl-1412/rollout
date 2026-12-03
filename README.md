@@ -29,6 +29,15 @@ Milestone 3, `server/` (Spring Boot, Postgres):
   sent only on commit; a server that loses that connection resends a full copy to its SDKs after reconnecting.
 - Tested over HTTP against a real Postgres (Testcontainers), including killing the server's database connection.
 
+Milestone 4, SDKs (`sdk-java/`, `sdk-js/` for Node):
+- Evaluate in memory from a copy kept current by the stream; apply an update only if its version is newer; keep
+  serving the last flags while reconnecting (with backoff and jitter); replace a connection that goes silent;
+  start from a cache file when the server is down.
+- [`spec/cases.json`](spec/cases.json): 54 hand-written cases, one per evaluation rule. Both SDKs pass it and the
+  generated vectors. Writing the second SDK found three places where Java and JavaScript would have disagreed (a
+  number such as 42.0 printed for bucketing, versions too big for a `long`, `in` on objects); the rules now say what
+  happens, and the cases check it.
+
 ```bash
 ./mvnw -B verify          # Java 21
 python3 spec/generate.py  # regenerate the shared vectors

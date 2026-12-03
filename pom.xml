@@ -23,6 +23,7 @@
     <module>core</module>
     <module>stats</module>
     <module>server</module>
+    <module>sdk-java</module>
   </modules>
 
   <properties>

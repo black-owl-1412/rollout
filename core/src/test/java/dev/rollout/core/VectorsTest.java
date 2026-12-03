@@ -54,13 +54,23 @@ class VectorsTest {
         }
         Evaluator evaluator = new Evaluator();
         for (JsonNode v : vectors.get("evaluations")) {
-            Context context = Context.of(v.get("context").get("key").asText());
+            JsonNode c = v.get("context");
+            @SuppressWarnings("unchecked")
+            Map<String, Object> attributes =
+                    c.has("attributes") ? JSON.convertValue(c.get("attributes"), Map.class) : null;
+            Context context = new Context(c.get("key").asText(), attributes);
             Evaluation e = evaluator.evaluate(flags.get(v.get("flag").asText()), context, "default");
+            String what = v.get("flag").asText() + " for " + c;
+            assertThat(e.reason().name()).as(what).isEqualTo(v.get("reason").asText());
             assertThat(e.variation())
-                    .as(context.key())
-                    .isEqualTo(v.get("variation").asInt());
-            assertThat(e.reason().name()).isEqualTo(v.get("reason").asText());
-            assertThat(e.bucket()).isEqualTo(v.get("bucket").asInt());
+                    .as(what)
+                    .isEqualTo(
+                            v.get("variation").isNull()
+                                    ? null
+                                    : v.get("variation").asInt());
+            assertThat(e.bucket())
+                    .as(what)
+                    .isEqualTo(v.get("bucket").isNull() ? null : v.get("bucket").asInt());
         }
     }
 }

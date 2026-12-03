@@ -18,6 +18,7 @@ public record Context(String key, Map<String, Object> attributes) {
 
     /** "key" is the context key; anything else is looked up in the attributes (null if absent). */
     public Object get(String attribute) {
+        if (attribute == null) return null;
         return "key".equals(attribute) ? key : attributes.get(attribute);
     }
 }

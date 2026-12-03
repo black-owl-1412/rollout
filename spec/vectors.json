@@ -194,6 +194,35 @@
         ]
       },
       "version": 1
+    },
+    {
+      "key": "by-account",
+      "salt": "acc",
+      "on": true,
+      "variations": [
+        "a",
+        "b",
+        "c"
+      ],
+      "offVariation": 0,
+      "fallthrough": {
+        "rollout": [
+          {
+            "variation": 0,
+            "weight": 2000
+          },
+          {
+            "variation": 1,
+            "weight": 3000
+          },
+          {
+            "variation": 2,
+            "weight": 5000
+          }
+        ],
+        "bucketBy": "accountId"
+      },
+      "version": 1
     }
   ],
   "evaluations": [
@@ -376,6 +405,124 @@
       "variation": 1,
       "reason": "FALLTHROUGH",
       "bucket": 9677
+    },
+    {
+      "flag": "by-account",
+      "context": {
+        "key": "member-0",
+        "attributes": {
+          "accountId": 42
+        }
+      },
+      "variation": 2,
+      "reason": "FALLTHROUGH",
+      "bucket": 9945
+    },
+    {
+      "flag": "by-account",
+      "context": {
+        "key": "member-1",
+        "attributes": {
+          "accountId": "acme-7"
+        }
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 2136
+    },
+    {
+      "flag": "by-account",
+      "context": {
+        "key": "member-2",
+        "attributes": {
+          "accountId": -5
+        }
+      },
+      "variation": 0,
+      "reason": "FALLTHROUGH",
+      "bucket": 503
+    },
+    {
+      "flag": "by-account",
+      "context": {
+        "key": "member-3",
+        "attributes": {
+          "accountId": 1000000
+        }
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 4080
+    },
+    {
+      "flag": "by-account",
+      "context": {
+        "key": "member-4",
+        "attributes": {
+          "accountId": 0
+        }
+      },
+      "variation": 1,
+      "reason": "FALLTHROUGH",
+      "bucket": 3845
+    },
+    {
+      "flag": "by-account",
+      "context": {
+        "key": "member-5",
+        "attributes": {
+          "accountId": 9007199254740991
+        }
+      },
+      "variation": 2,
+      "reason": "FALLTHROUGH",
+      "bucket": 8530
+    },
+    {
+      "flag": "by-account",
+      "context": {
+        "key": "member-6",
+        "attributes": {
+          "accountId": 4.5
+        }
+      },
+      "variation": null,
+      "reason": "ERROR",
+      "bucket": null
+    },
+    {
+      "flag": "by-account",
+      "context": {
+        "key": "member-7",
+        "attributes": {
+          "accountId": true
+        }
+      },
+      "variation": null,
+      "reason": "ERROR",
+      "bucket": null
+    },
+    {
+      "flag": "by-account",
+      "context": {
+        "key": "member-8",
+        "attributes": {
+          "accountId": 9007199254740993
+        }
+      },
+      "variation": null,
+      "reason": "ERROR",
+      "bucket": null
+    },
+    {
+      "flag": "by-account",
+      "context": {
+        "key": "member-9",
+        "attributes": {}
+      },
+      "variation": null,
+      "reason": "ERROR",
+      "bucket": null
     }
   ]
 }
