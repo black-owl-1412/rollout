@@ -8,8 +8,9 @@ import java.util.Map;
 
 /**
  * Metric sums waiting to be sent: count, sum and sum of squares per (flag version, variation, metric), which is all
- * the server's statistics need. Exposures ("$exposure") count users: each user once per split, remembered for the
- * last {@value #REMEMBERED_USERS} users seen, so a user evaluated a thousand times is one exposure.
+ * the server's statistics need. Exposures ("$exposure") count users: each user once per split of each flag, so a
+ * user evaluated a thousand times is one exposure. Each flag remembers its last {@value #REMEMBERED_USERS} users;
+ * past that, a user who comes back is counted again.
  */
 final class Events {
 
@@ -22,13 +23,25 @@ final class Events {
 
     private record Key(String flag, long version, int variation, String metric) {}
 
-    private Map<Key, double[]> pending = new HashMap<>();
-    private final Map<String, Boolean> seen = new LinkedHashMap<>(1024, 0.75f, false) {
+    /** The users already counted in one flag's current split, oldest first. */
+    private static final class Counted extends LinkedHashMap<String, Boolean> {
+        final int splitId;
+
+        Counted(int splitId) {
+            super(1024, 0.75f, false);
+            this.splitId = splitId;
+        }
+
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) {
             return size() > REMEMBERED_USERS;
         }
-    };
+    }
+
+    private Map<Key, double[]> pending = new HashMap<>();
+    /** Per flag, so that one busy experiment does not make the SDK forget the users of another. */
+    private final Map<String, Counted> counted = new HashMap<>();
+
     private long dropped;
 
     synchronized void add(String flag, long version, int variation, String metric, double value) {
@@ -49,7 +62,12 @@ final class Events {
 
     /** {@code splitId} changes whenever the split does, so a new split counts its users afresh. */
     synchronized void exposure(String flag, long version, int variation, int splitId, String contextKey) {
-        if (seen.put(flag + '\u0000' + splitId + '\u0000' + contextKey, Boolean.TRUE) == null) {
+        Counted users = counted.get(flag);
+        if (users == null || users.splitId != splitId) {
+            users = new Counted(splitId);
+            counted.put(flag, users);
+        }
+        if (users.put(contextKey, Boolean.TRUE) == null) {
             add(flag, version, variation, EXPOSURE, 1);
         }
     }

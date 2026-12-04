@@ -10,17 +10,19 @@ export interface Summary {
 }
 
 export const EXPOSURE = "$exposure";
-const REMEMBERED_USERS = 50_000;
+export const REMEMBERED_USERS = 50_000;
 /** Past this many distinct sums waiting (the server has been unreachable for long), new ones are dropped. */
 const MAX_PENDING = 10_000;
 
 /**
  * Metric sums waiting to be sent: count, sum and sum of squares, all the server's statistics need. Exposures count
- * users: each user once per split, remembered for the last 50,000 users seen.
+ * users: each user once per split of each flag. Each flag remembers its last 50,000 users; past that, a user who
+ * comes back is counted again.
  */
 export class Events {
   private pending = new Map<string, Summary>();
-  private readonly seen = new Set<string>();
+  /** Per flag, so that one busy experiment does not make the SDK forget the users of another. */
+  private readonly counted = new Map<string, { splitId: number; users: Set<string> }>();
   dropped = 0;
 
   add(flag: string, version: number, variation: number, metric: string, value: number): void {
@@ -29,10 +31,15 @@ export class Events {
 
   /** `splitId` changes whenever the split does, so a new split counts its users afresh. */
   exposure(flag: string, version: number, variation: number, splitId: number, contextKey: string): void {
-    const id = `${flag}\u0000${splitId}\u0000${contextKey}`;
-    if (this.seen.has(id)) return;
-    this.seen.add(id);
-    if (this.seen.size > REMEMBERED_USERS) this.seen.delete(this.seen.values().next().value as string);
+    let counted = this.counted.get(flag);
+    if (!counted || counted.splitId !== splitId) {
+      counted = { splitId, users: new Set() };
+      this.counted.set(flag, counted);
+    }
+    if (counted.users.has(contextKey)) return;
+    counted.users.add(contextKey);
+    if (counted.users.size > REMEMBERED_USERS)
+      counted.users.delete(counted.users.values().next().value as string);
     this.add(flag, version, variation, EXPOSURE, 1);
   }
 
