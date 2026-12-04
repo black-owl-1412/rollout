@@ -23,6 +23,7 @@
     <module>core</module>
     <module>stats</module>
     <module>sdk-java</module>
+    <module>cli</module>
     <module>server</module>
     <module>bench</module>
   </modules>
