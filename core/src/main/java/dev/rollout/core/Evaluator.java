@@ -9,8 +9,11 @@ import dev.rollout.core.Model.Serve;
 import dev.rollout.core.Model.Target;
 import dev.rollout.core.Model.WeightedVariation;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -21,11 +24,19 @@ import java.util.regex.PatternSyntaxException;
  */
 public final class Evaluator {
 
-    private final Map<String, Segment> segments;
+    /** A segment with its member lists as sets: a segment can list thousands of keys, checked on every evaluation. */
+    private record Indexed(Segment segment, Set<String> included, Set<String> excluded) {}
+
+    private final Map<String, Indexed> segments;
     private final Map<String, Pattern> patterns = new ConcurrentHashMap<>();
+    /** Versions written in rules, parsed once. (A context's version is parsed on each evaluation.) */
+    private final Map<String, Optional<SemVer>> versions = new ConcurrentHashMap<>();
 
     public Evaluator(Map<String, Segment> segments) {
-        this.segments = Map.copyOf(segments);
+        Map<String, Indexed> indexed = new HashMap<>();
+        segments.forEach(
+                (key, s) -> indexed.put(key, new Indexed(s, Set.copyOf(s.included()), Set.copyOf(s.excluded()))));
+        this.segments = Map.copyOf(indexed);
     }
 
     public Evaluator() {
@@ -116,22 +127,44 @@ public final class Evaluator {
     }
 
     boolean matches(Clause clause, Context context) {
-        boolean result;
+        boolean result = false;
         if (clause.op() == Model.Op.segmentMatch) {
-            result = clause.values().stream().anyMatch(s -> inSegment(String.valueOf(s), context));
+            for (Object segment : clause.values()) {
+                if (inSegment(String.valueOf(segment), context)) {
+                    result = true;
+                    break;
+                }
+            }
         } else {
             Object actual = context.get(clause.attribute());
             if (actual == null) {
                 return false; // a missing attribute never matches, even negated
             }
-            Collection<?> actuals = actual instanceof Collection<?> list ? list : List.of(actual);
-            result = actuals.stream().anyMatch(a -> clause.values().stream().anyMatch(v -> compare(clause.op(), a, v)));
+            if (actual instanceof Collection<?> list) {
+                for (Object element : list) {
+                    if (matchesAnyValue(clause, element)) {
+                        result = true;
+                        break;
+                    }
+                }
+            } else {
+                result = matchesAnyValue(clause, actual);
+            }
         }
         return clause.negate() != result;
     }
 
+    private boolean matchesAnyValue(Clause clause, Object actual) {
+        for (Object expected : clause.values()) {
+            if (compare(clause.op(), actual, expected)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean inSegment(String key, Context context) {
-        Segment s = segments.get(key);
+        Indexed s = segments.get(key);
         if (s == null) {
             throw new IllegalStateException("unknown segment " + key);
         }
@@ -141,9 +174,11 @@ public final class Evaluator {
         if (s.included().contains(context.key())) {
             return true;
         }
-        for (SegmentRule r : s.rules()) {
-            if (r.clauses().stream().anyMatch(c -> c.op() == Model.Op.segmentMatch)) {
-                throw new IllegalStateException("segment " + key + " refers to another segment");
+        for (SegmentRule r : s.segment().rules()) {
+            for (Clause c : r.clauses()) {
+                if (c.op() == Model.Op.segmentMatch) {
+                    throw new IllegalStateException("segment " + key + " refers to another segment");
+                }
             }
             if (allMatch(r.clauses(), context)) {
                 return true;
@@ -193,9 +228,12 @@ public final class Evaluator {
     }
 
     /** -1, 0 or 1; 2 when either side is not a version (so no semver operator matches). */
-    private static int semver(Object a, Object b) {
-        SemVer x = SemVer.parse(a);
-        SemVer y = SemVer.parse(b);
+    private int semver(Object actual, Object expected) {
+        SemVer x = SemVer.parse(actual);
+        SemVer y = expected instanceof String text
+                ? versions.computeIfAbsent(text, t -> Optional.ofNullable(SemVer.parse(t)))
+                        .orElse(null)
+                : null;
         return x == null || y == null ? 2 : Integer.signum(x.compareTo(y));
     }
 
