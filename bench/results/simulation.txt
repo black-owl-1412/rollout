@@ -1,0 +1,24 @@
+100,000 users, 2,000,000 requests per run. The old version fails 1 % of requests. Stages 1 %, 5 %, 25 %, 50 %, 5,000 requests on the new version each, checked every 1,000 requests, α = 0.05.
+
+Bad releases, 200 runs each. Users who saw the new version:
+
+| New version fails | Rolled back | at stage 1 % / 5 % / 25 % / 50 % | With the guard (median, 95th pct) | Guard with one τ² | z-test checked as often | No guard |
+|---|---|---|---|---|---|---|
+| 1.25 % | 5.5 % | 2 / 4 / 3 / 2 | 100,000, 100,000 | 100,000, 100,000 | 7,252, 100,000 | 100,000, 100,000 |
+| 1.5 % | 52.5 % | 44 / 28 / 21 / 12 | 11,188, 100,000 | 7,335, 100,000 | 961, 6,152 | 100,000, 100,000 |
+| 2 % | 100 % | 193 / 7 / 0 / 0 | 922, 1,029 | 935, 1,026 | 701, 954 | 100,000, 100,000 |
+| 3 % | 100 % | 200 / 0 / 0 / 0 | 649, 798 | 749, 840 | 374, 621 | 100,000, 100,000 |
+| 5 % | 100 % | 200 / 0 / 0 / 0 | 359, 520 | 591, 656 | 181, 306 | 100,000, 100,000 |
+| 10 % | 100 % | 200 / 0 / 0 / 0 | 178, 248 | 486, 515 | 77, 140 | 100,000, 100,000 |
+
+A sound release (it fails 1 % of requests, like the old one), 1,000 runs:
+
+| Guard | Rolled back by mistake | at stage 1 % / 5 % / 25 % / 50 % |
+|---|---|---|
+| the guard | 1 (0.1 %) | 0 / 0 / 0 / 1 |
+| guard with one τ² | 1 (0.1 %) | 0 / 0 / 0 / 1 |
+| z-test checked as often | 68 (6.8 %) | 11 / 11 / 13 / 33 |
+
+real	1m24.144s
+user	10m7.157s
+sys	0m10.310s

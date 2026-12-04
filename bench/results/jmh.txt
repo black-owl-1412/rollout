@@ -1,0 +1,185 @@
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2-LTS
+# VM invoker: ~/.sdkman/candidates/java/21.0.13.1+2-tem/bin/java
+# VM options: <none>
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: dev.rollout.bench.EvaluationBenchmark.fourRulesThenSplit
+
+# Run progress: 0.00% complete, ETA 00:02:08
+# Fork: 1 of 2
+# Warmup Iteration   1: 699.877 ns/op
+# Warmup Iteration   2: 829.907 ns/op
+# Warmup Iteration   3: 809.801 ns/op
+Iteration   1: 774.393 ns/op
+Iteration   2: 792.033 ns/op
+Iteration   3: 871.594 ns/op
+Iteration   4: 858.453 ns/op
+Iteration   5: 782.020 ns/op
+
+# Run progress: 12.50% complete, ETA 00:01:58
+# Fork: 2 of 2
+# Warmup Iteration   1: 959.504 ns/op
+# Warmup Iteration   2: 688.296 ns/op
+# Warmup Iteration   3: 731.784 ns/op
+Iteration   1: 732.049 ns/op
+Iteration   2: 770.742 ns/op
+Iteration   3: 712.837 ns/op
+Iteration   4: 654.770 ns/op
+Iteration   5: 697.272 ns/op
+
+
+Result "dev.rollout.bench.EvaluationBenchmark.fourRulesThenSplit":
+  764.616 ±(99.9%) 103.009 ns/op [Average]
+  (min, avg, max) = (654.770, 764.616, 871.594), stdev = 68.134
+  CI (99.9%): [661.607, 867.625] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2-LTS
+# VM invoker: ~/.sdkman/candidates/java/21.0.13.1+2-tem/bin/java
+# VM options: <none>
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: dev.rollout.bench.EvaluationBenchmark.percentageSplit
+
+# Run progress: 25.00% complete, ETA 00:01:42
+# Fork: 1 of 2
+# Warmup Iteration   1: 83.745 ns/op
+# Warmup Iteration   2: 73.850 ns/op
+# Warmup Iteration   3: 76.468 ns/op
+Iteration   1: 120.437 ns/op
+Iteration   2: 101.797 ns/op
+Iteration   3: 124.599 ns/op
+Iteration   4: 140.898 ns/op
+Iteration   5: 109.271 ns/op
+
+# Run progress: 37.50% complete, ETA 00:01:25
+# Fork: 2 of 2
+# Warmup Iteration   1: 191.652 ns/op
+# Warmup Iteration   2: 131.935 ns/op
+# Warmup Iteration   3: 142.887 ns/op
+Iteration   1: 153.772 ns/op
+Iteration   2: 128.477 ns/op
+Iteration   3: 130.036 ns/op
+Iteration   4: 134.542 ns/op
+Iteration   5: 84.189 ns/op
+
+
+Result "dev.rollout.bench.EvaluationBenchmark.percentageSplit":
+  122.802 ±(99.9%) 30.376 ns/op [Average]
+  (min, avg, max) = (84.189, 122.802, 153.772), stdev = 20.092
+  CI (99.9%): [92.426, 153.178] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2-LTS
+# VM invoker: ~/.sdkman/candidates/java/21.0.13.1+2-tem/bin/java
+# VM options: <none>
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: dev.rollout.bench.EvaluationBenchmark.sdkEvaluate
+
+# Run progress: 50.00% complete, ETA 00:01:08
+# Fork: 1 of 2
+# Warmup Iteration   1: 191.797 ns/op
+# Warmup Iteration   2: 156.062 ns/op
+# Warmup Iteration   3: 166.853 ns/op
+Iteration   1: 145.883 ns/op
+Iteration   2: 147.512 ns/op
+Iteration   3: 167.149 ns/op
+Iteration   4: 168.290 ns/op
+Iteration   5: 183.317 ns/op
+
+# Run progress: 62.50% complete, ETA 00:00:51
+# Fork: 2 of 2
+# Warmup Iteration   1: 185.154 ns/op
+# Warmup Iteration   2: 141.431 ns/op
+# Warmup Iteration   3: 141.461 ns/op
+Iteration   1: 135.892 ns/op
+Iteration   2: 138.918 ns/op
+Iteration   3: 136.102 ns/op
+Iteration   4: 135.296 ns/op
+Iteration   5: 140.564 ns/op
+
+
+Result "dev.rollout.bench.EvaluationBenchmark.sdkEvaluate":
+  149.892 ±(99.9%) 25.607 ns/op [Average]
+  (min, avg, max) = (135.296, 149.892, 183.317), stdev = 16.937
+  CI (99.9%): [124.285, 175.499] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.13.1, OpenJDK 64-Bit Server VM, 21.0.13.1+2-LTS
+# VM invoker: ~/.sdkman/candidates/java/21.0.13.1+2-tem/bin/java
+# VM options: <none>
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: dev.rollout.bench.EvaluationBenchmark.simpleFlag
+
+# Run progress: 75.00% complete, ETA 00:00:34
+# Fork: 1 of 2
+# Warmup Iteration   1: 15.696 ns/op
+# Warmup Iteration   2: 13.553 ns/op
+# Warmup Iteration   3: 13.510 ns/op
+Iteration   1: 14.569 ns/op
+Iteration   2: 13.335 ns/op
+Iteration   3: 13.311 ns/op
+Iteration   4: 13.800 ns/op
+Iteration   5: 13.627 ns/op
+
+# Run progress: 87.50% complete, ETA 00:00:17
+# Fork: 2 of 2
+# Warmup Iteration   1: 16.285 ns/op
+# Warmup Iteration   2: 13.982 ns/op
+# Warmup Iteration   3: 13.830 ns/op
+Iteration   1: 13.179 ns/op
+Iteration   2: 13.518 ns/op
+Iteration   3: 14.435 ns/op
+Iteration   4: 14.276 ns/op
+Iteration   5: 14.639 ns/op
+
+
+Result "dev.rollout.bench.EvaluationBenchmark.simpleFlag":
+  13.869 ±(99.9%) 0.847 ns/op [Average]
+  (min, avg, max) = (13.179, 13.869, 14.639), stdev = 0.561
+  CI (99.9%): [13.021, 14.716] (assumes normal distribution)
+
+
+# Run complete. Total time: 00:02:16
+
+REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
+why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
+experiments, perform baseline and negative tests that provide experimental control, make sure
+the benchmarking environment is safe on JVM/OS/HW level, ask for reviews from the domain experts.
+Do not assume the numbers tell you what you want them to tell.
+
+NOTE: Current JVM experimentally supports Compiler Blackholes, and they are in use. Please exercise
+extra caution when trusting the results, look into the generated code to check the benchmark still
+works, and factor in a small probability of new VM bugs. Additionally, while comparisons between
+different JVMs are already problematic, the performance difference caused by different Blackhole
+modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
+
+Benchmark                               Mode  Cnt    Score     Error  Units
+EvaluationBenchmark.fourRulesThenSplit  avgt   10  764.616 ± 103.009  ns/op
+EvaluationBenchmark.percentageSplit     avgt   10  122.802 ±  30.376  ns/op
+EvaluationBenchmark.sdkEvaluate         avgt   10  149.892 ±  25.607  ns/op
+EvaluationBenchmark.simpleFlag          avgt   10   13.869 ±   0.847  ns/op
+
+Benchmark result is saved to bench/results/jmh.json

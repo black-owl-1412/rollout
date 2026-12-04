@@ -25,8 +25,8 @@ that evaluate them inside the application, and a dashboard to change them.
 ## Measured, not claimed
 - Evaluation latency (an in-memory check should take well under a microsecond), measured.
 - Propagation: time from a change in the dashboard to every connected SDK, measured.
-- A simulation: a release with a planted bug (twin's payment service) rolled out with and without guarding.
-  Report how many users saw the bug in each case.
+- A simulation: a release with a planted bug rolled out with and without guarding. Report how many users saw the
+  bug in each case.
 
 ## Plan
 | # | Milestone | Done when |
@@ -41,3 +41,17 @@ that evaluate them inside the application, and a dashboard to change them.
 
 Stack: Java 21 and Spring Boot (server, Java SDK), TypeScript (SDK, dashboard), Postgres, Docker. All local
 and free.
+
+## What changed while building it
+- **The simulation uses generated traffic, not twin's payment service.** Replaying real services would have made
+  one run take minutes; generated traffic (100,000 users, 2,000,000 requests per run) runs 200 times per scenario
+  in about a minute, from fixed seeds. The demo's shop keeps a planted bug of the kind first intended.
+- **The guard's test changed after the simulation.** It first used one τ², tuned for each stage's minimum sample
+  size. The simulation showed it caught a release failing 10 % of requests only after a median of 486 users had
+  seen it, many more than needed. It now averages four τ² (still a valid always-valid test) and stops the same
+  release after 178.
+- **Evaluation latency was measured before it was claimed.** A flag with four rules took 1.86 µs at first;
+  indexing segment members and parsing the versions written in rules once brought it to 0.76 µs.
+- **Flags as code is a CLI (plan, apply) run by CI**, not a server that polls a git repository. The files manage
+  the fields they contain, so the dashboard's kill switch and the rollout guard keep working on flags that are
+  defined in git.
