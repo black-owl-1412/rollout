@@ -46,7 +46,7 @@ public record Plan(List<Stage> stages, List<Guard> guards, double alpha) {
         }
     }
 
-    double alphaPerTest() {
+    public double alphaPerTest() {
         return alpha / (stages.size() * guards.size());
     }
 }

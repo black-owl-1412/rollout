@@ -58,8 +58,19 @@ public final class GuardPolicy {
     }
 
     /**
-     * The sequential comparison, with τ² tuned for the stage's planned sample sizes: minSamples on the new variation
-     * and the matching number on the old one, at the variance seen so far in both arms together.
+     * The sample sizes the test is tuned for, as fractions of the stage's minimum, and their weights. A small harm
+     * becomes visible only near the stage's minimum, a large one much earlier; a single τ² tuned for the minimum
+     * caught a release failing 10 % of requests (against 1 %) only after several hundred samples, many times later
+     * than necessary (bench: RolloutSimulation). Half the weight stays on the minimum.
+     */
+    private static final double[] PLANNED_FRACTIONS = {1, 1 / 4.0, 1 / 16.0, 1 / 64.0};
+
+    private static final double[] WEIGHTS = {1 / 2.0, 1 / 6.0, 1 / 6.0, 1 / 6.0};
+
+    /**
+     * The sequential comparison, with a mixture of τ²: each tuned for one planned sample size on the new variation
+     * (with the matching size on the old one), at the variance seen so far in both arms together, and for its share
+     * of α.
      */
     static Comparison compare(Observation o, Plan.Stage stage, double alpha) {
         double pooledVariance = o.treatment().plus(o.control()).variance();
@@ -67,9 +78,13 @@ public final class GuardPolicy {
             return Sequential.compare(o.treatment(), o.control(), alpha, 1); // too little data: no evidence either way
         }
         double share = stage.weight() / 10_000.0;
-        double plannedTreatment = stage.minSamples();
-        double plannedControl = stage.minSamples() * (1 - share) / share;
-        double plannedVariance = pooledVariance * (1 / plannedTreatment + 1 / plannedControl);
-        return Sequential.compare(o.treatment(), o.control(), alpha, Sequential.tunedTau2(alpha, plannedVariance));
+        double[] tau2 = new double[PLANNED_FRACTIONS.length];
+        for (int k = 0; k < tau2.length; k++) {
+            double plannedTreatment = stage.minSamples() * PLANNED_FRACTIONS[k];
+            double plannedControl = plannedTreatment * (1 - share) / share;
+            double plannedVariance = pooledVariance * (1 / plannedTreatment + 1 / plannedControl);
+            tau2[k] = Sequential.tunedTau2(alpha * WEIGHTS[k], plannedVariance);
+        }
+        return Sequential.compare(o.treatment(), o.control(), alpha, tau2, WEIGHTS);
     }
 }

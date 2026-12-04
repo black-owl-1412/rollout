@@ -24,6 +24,7 @@
     <module>stats</module>
     <module>sdk-java</module>
     <module>server</module>
+    <module>bench</module>
   </modules>
 
   <properties>
