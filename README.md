@@ -245,7 +245,7 @@ or the user's bucket in a percentage split.
 - **Node**: 70 tests for the SDK, including the shared files; 12 for the dashboard, 8 of which render its pages
   against a mocked API.
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs all of them, the formatting checks and the image build
-  on every push. It has not run yet, because the repository has not been pushed; the same commands pass locally.
+  on every push ([runs](https://github.com/black-owl-1412/rollout/actions/workflows/ci.yml)).
 
 ## Limits
 
