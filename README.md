@@ -12,16 +12,16 @@ fail: about 6 % of checkouts, on top of the 1 % that fail anyway when the paymen
 
 Instead of switching everyone over, the team starts a **guarded rollout**: 1 % of users, then 5 %, 25 %, 50 % and
 everyone, guarded by the checkout error rate. At each stage the guard compares the error rate of users on the new
-checkout with that of users on the old one. In the [demo](#try-it), 87 seconds into the first stage, after 276
-checkouts on the new code, it moved everyone back and wrote this to the audit log:
+checkout with that of users on the old one. In the [demo](#try-it), it moved everyone back 92 seconds into the first
+stage:
 
-```
-rolled back at stage 1: error is worse on variation 1 by +0.06204 (always-valid interval +0.003018 to +0.1211;
-276 samples on the new variation, 26572 on the old); everyone back on variation 0
-```
+![The new-checkout flag in the dashboard after the rollback: the 1 % stage is marked in red, with the guard's evidence: error worse on the new variation by +0.06, always-valid interval +0.00263 to +0.117, 284 samples on the new variation and 27,532 on the old](docs/images/rollback.png)
 
-Variation 1 is the new checkout; +0.062 means 6.2 more failed checkouts in every 100. Apart from the staff who were
-testing it, only the 1 % in the first stage ever got the new checkout.
+Variation 1 is the new checkout. After 284 checkouts on it, its error rate was 0.06 higher than the old one's (6 more
+failed checkouts in every 100), and the always-valid interval for that difference lay entirely above 0, the
+tolerated worsening, so the guard moved everyone back and wrote the evidence to the audit log. Apart from the staff
+who were testing it, only the 1 % in the first stage ever got the new checkout. In three runs of the demo, the
+rollback came after 87 to 93 seconds and 276 to 287 checkouts on the new code.
 
 ## Does the guard work? 200 simulated releases per row
 
@@ -105,7 +105,9 @@ through the Java SDK.
 2. Open **new-checkout** and start a guarded rollout from `false` to `true` with the defaults. Within about a minute
    and a half the guard rolls it back: the evidence is on the page and the reason in the flag's history.
 3. **search-ranking** is an A/B test. Its results show the learned ranking converting about one point more than
-   the classic one, with an interval you may check as often as you like, and the sample ratio check.
+   the classic one, with an interval you may check as often as you like, and the sample ratio check:
+
+   ![The search-ranking results in the dashboard: users split 25,066 and 24,934; conversion 0.0991 on classic and 0.1098 on learned; learned minus classic +0.0107, always-valid interval +0.0080 to +0.0133](docs/images/results.png)
 
 `docker compose logs -f shop` shows the shop's traffic and error rates as the flags change. Needs Docker. Running,
 the demo uses about 400 MB of memory; the first build takes a few minutes, mostly downloading dependencies.
@@ -166,6 +168,7 @@ segments:
 flags:
   new-checkout:
     variations: [false, true]
+    offVariation: 0
     rules:
       - id: staff
         clauses: [{ op: segmentMatch, values: [staff] }]
@@ -178,7 +181,7 @@ java -jar cli/target/rollout-cli-*-exec.jar plan  examples/flags    # what would
 java -jar cli/target/rollout-cli-*-exec.jar apply examples/flags --actor "git $(git rev-parse --short HEAD)"
 ```
 
-In CI, run `plan` on merge requests and `apply` on the main branch: the audit log then names the commit behind each
+In CI, run `plan` on pull requests and `apply` on the main branch: the audit log then names the commit behind each
 change. Some rules worth knowing:
 
 - **The files manage the fields they contain.** A field left out keeps its value on the server, or for a new flag its
