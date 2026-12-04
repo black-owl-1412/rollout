@@ -1,0 +1,18 @@
+# The release to roll out. Staff get the new checkout; everyone else gets the old one until a guarded rollout
+# moves them. "on" and "fallthrough" are left out on purpose: the dashboard's kill switch and the rollout guard
+# own them, and a later sync of these files will not undo what they did.
+segments:
+  staff:
+    rules:
+      - clauses:
+          - { attribute: email, op: endsWith, values: ["@shop.example"] }
+
+flags:
+  new-checkout:
+    variations: [false, true]
+    offVariation: 0
+    rules:
+      - id: staff
+        clauses:
+          - { op: segmentMatch, values: [staff] }
+        serve: { variation: 1 }

@@ -1,0 +1,59 @@
+# The demo: docker compose up --build, then open http://localhost:8080 and sign in with the admin token below.
+# These tokens are for this demo only.
+name: rollout
+
+x-tokens: &tokens
+  ROLLOUT_ADMIN_TOKEN: demo-admin-token-not-secret
+  ROLLOUT_SDK_KEY: demo-sdk-key-not-secret
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: rollout
+      POSTGRES_USER: rollout
+      POSTGRES_PASSWORD: rollout
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rollout -d rollout"]
+      interval: 2s
+      retries: 30
+
+  server:
+    build: .
+    image: rollout:demo
+    environment:
+      <<: *tokens
+      ROLLOUT_DB_URL: jdbc:postgresql://postgres:5432/rollout
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      interval: 3s
+      retries: 40
+
+  # Flags as code: applies examples/flags, then exits.
+  flags:
+    image: rollout:demo
+    pull_policy: never
+    command: ["java", "-jar", "cli.jar", "apply", "examples/flags", "--actor", "compose: examples/flags"]
+    environment:
+      <<: *tokens
+      ROLLOUT_URL: http://server:8080
+    depends_on:
+      server:
+        condition: service_healthy
+
+  # Traffic: a shop whose new checkout has a bug.
+  shop:
+    image: rollout:demo
+    pull_policy: never
+    command: ["java", "-jar", "shop.jar"]
+    environment:
+      <<: *tokens
+      ROLLOUT_URL: http://server:8080
+    depends_on:
+      flags:
+        condition: service_completed_successfully

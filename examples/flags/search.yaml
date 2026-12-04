@@ -1,0 +1,10 @@
+# An A/B test: half the users get the learned ranking. Results are in the dashboard (Results, under the flag).
+flags:
+  search-ranking:
+    on: true
+    variations: [classic, learned]
+    offVariation: 0
+    fallthrough:
+      rollout:
+        - { variation: 0, weight: 5000 }
+        - { variation: 1, weight: 5000 }

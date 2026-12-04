@@ -26,6 +26,7 @@
     <module>cli</module>
     <module>server</module>
     <module>bench</module>
+    <module>demo</module>
   </modules>
 
   <properties>
